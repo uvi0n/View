@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "View",
+  "version": "0.1.1",
+  "description": "Открывает видео с текущей вкладки в плавающем окне поверх приложений.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "float.js"
+  },
+  "action": {
+    "default_title": "View · включить или закрыть видео",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      }
+    }
+  }
+}

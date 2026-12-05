@@ -1,0 +1,63 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const root = path.join(__dirname,'extension');
+const manifest = JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
+const script = fs.readFileSync(path.join(root,manifest.background.service_worker),'utf8');
+assert.deepEqual(manifest.permissions,['activeTab','scripting']);
+assert.equal(manifest.commands._execute_action.suggested_key.default,'Alt+Shift+P');
+assert.equal(manifest.host_permissions,undefined);
+for (const [size,filename] of Object.entries(manifest.icons)) {
+  const b = fs.readFileSync(path.join(root,filename));
+  assert.equal(b.readUInt32BE(16),+size);
+  assert.equal(b.readUInt32BE(20),+size);
+}
+const rect = (w,h) => ({left:0,top:0,right:w,bottom:h,width:w,height:h});
+let top, actual, handler, badge, restricted;
+function doc() {
+  const d = {
+    videos:[], children:[], pictureInPictureEnabled:true, pictureInPictureElement:null,
+    defaultView:{innerWidth:1000,innerHeight:900,getComputedStyle:v=>v.style},
+    querySelectorAll:()=>d.videos,
+    createTreeWalker:r=>{let i=0;return {nextNode:()=>r.children[i++]};},
+    async exitPictureInPicture(){ actual='closed'; this.pictureInPictureElement=null; }
+  };
+  return d;
+}
+function video(d,name,w,h,playing,extra={}) {
+  const v={ownerDocument:d, paused:!playing,videoWidth:w,
+   getBoundingClientRect:()=>rect(w,h),style:{visibility:'visible',display:'block',opacity:1},
+   async requestPictureInPicture(){actual=name;d.pictureInPictureElement=v;},...extra};
+  d.videos.push(v);
+  return v;
+}
+const chrome={
+  action:{onClicked:{addListener:fn=>handler=fn},setBadgeText:async x=>badge=x.text,setTitle:async ()=>{}},
+  scripting:{async executeScript({target,func}){
+    assert.deepEqual(Object.keys(target),['tabId']);
+    if(restricted) throw Error();
+    return [{result:await vm.runInNewContext('('+func.toString()+')()', {document:top,NodeFilter:{SHOW_ELEMENT:1}})}];
+  }}
+};
+vm.runInNewContext(script,{chrome});
+(async()=>{
+  top=doc(); await handler({id:1}); assert.equal(badge,'?');
+  video(top,'paused',960,540,false);
+  video(top,'sidebar',280,160,true);
+  video(top,'main',780,440,true);
+  video(top,'blocked',1000,900,true,{disablePictureInPicture:true});
+  video(top,'hidden',1000,900,true,{style:{visibility:'hidden'}});
+  await handler({id:1}); assert.equal(actual,'main'); assert.equal(badge,'');
+  await handler({id:1}); assert.equal(actual,'closed');
+  top=doc(); video(top,'blocked',1000,900,true,{disablePictureInPicture:true});
+  await handler({id:1}); assert.equal(badge,'!');
+  const frame=doc();
+  top.children.push({localName:'iframe',ownerDocument:top,getBoundingClientRect:()=>rect(840,600),contentDocument:frame});
+  video(frame,'embedded',820,530,true);
+  await handler({id:1}); assert.equal(actual,'embedded');
+  await handler({id:1}); assert.equal(actual,'closed');
+  restricted=true; await handler({id:1}); assert.equal(badge,'!');
+  console.log('View manifest, four PNG sizes, action, open/close, ranking, access limits, same-origin frame and error paths: passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
