@@ -1,0 +1,39 @@
+:root {
+  color-scheme: dark;
+  --bg: #0e1321;
+  --panel: #171f33;
+  --line: #33415f;
+  --text: #f0f4ff;
+  --muted: #b6c3df;
+  --accent: #9dcaff;
+  font: 16px/1.6 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 700px; margin: auto; padding: clamp(18px, 5vw, 42px) 18px; }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+.brand { color: var(--accent); margin: 0; font-size: .75rem; font-weight: 750; letter-spacing: .14em; }
+h1 { font-size: clamp(1.45rem, 5vw, 2rem); margin: 0; line-height: 1.15; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+section { padding: clamp(14px, 3vw, 22px); border: 1px solid var(--line); background: var(--panel); border-radius: 16px; }
+section + section { margin-top: 12px; }
+ol { margin: 0; padding-left: 1.35rem; }
+li + li { margin-top: .45rem; }
+.note { margin: 14px 0 0; border-top: 1px solid var(--line); padding-top: 12px; }
+kbd, code { font: .9rem/1.2 ui-monospace, monospace; color: var(--accent); overflow-wrap: anywhere; }
+kbd { border: 1px solid var(--line); border-radius: 5px; padding: .12em .3em; white-space: nowrap; }
+summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+details p { color: var(--muted); margin: 0 0 8px; }
+footer { margin-top: 12px; color: var(--muted); font-size: .86rem; }
+
+.version { font-size: .75rem; color: var(--muted); padding-left: 6px; }
+button, .download { display: inline-block; font: inherit; border-radius: 8px; padding: 5px 11px; }
+button { color: #0e1321; border: 1px solid var(--accent); background: var(--accent); cursor: pointer; font-weight: 650; }
+button:disabled { opacity: .7; cursor: wait; }
+a { color: var(--accent); text-underline-offset: .15em; }
+.download { border: 1px solid var(--line); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.update-help { color: var(--muted); margin: 0; font-size: .9rem; }

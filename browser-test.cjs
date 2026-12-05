@@ -47,6 +47,57 @@ proc.stdio[3].on('error',()=>{});
   assert.equal(await ev('toggleVideo()',true),'closed');
   assert.equal(await ev('Boolean(document.pictureInPictureElement)'),false);
   console.log('Native picture-in-picture opened and closed in Chrome successfully');
+  const guide=await send('Target.createTarget',{url:'chrome-extension://'+loaded.id+'/guide.html'});
+  const g=await send('Target.attachToTarget',{targetId:guide.targetId,flatten:true});
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:680,deviceScaleFactor:1,mobile:false},g.sessionId);
+  const check=await send('Runtime.evaluate',{expression:'document.fonts.ready.then(()=>({heading:document.querySelector("h1").textContent,faq:document.querySelectorAll("details").length,overflow:document.documentElement.scrollWidth>innerWidth,theme:getComputedStyle(document.documentElement).backgroundColor}))',returnByValue:true,awaitPromise:true},g.sessionId);
+  assert.deepEqual(check.result.value,{heading:'Видео поверх игры',faq:3,overflow:false,theme:'rgb(14, 19, 33)'});
+  console.log('View guide loaded from installed extension at 320px with dark CSS and no horizontal overflow');
+  const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
+  assert.equal(version.result.value,'0.1.2');
+  if (process.env.VIEW_TEST_LIVE === '1') {
+    const live=await send('Runtime.evaluate',{expression:`(async()=> {
+      const button = document.querySelector('#update-check');
+      const status = document.querySelector('#update-status');
+      button.click();
+      for (let i=0; button.disabled && i<300; i++) await new Promise(r=>setTimeout(r,25));
+      return status.textContent;
+    })()`,returnByValue:true,awaitPromise:true},g.sessionId);
+    assert.match(live.result.value,/^(Новой версии нет\.|Доступна версия )/);
+    console.log('Live GitHub CORS update check from installed View guide: passed');
+  }
+
+  const simulated=await send('Runtime.evaluate',{expression:`(async()=> {
+    const check = document.querySelector('#update-check');
+    const status = document.querySelector('#update-status');
+    let called = 0;
+    const run = async (result) => {
+      window.fetch = async (url, opts) => {
+        if (url !== 'https://api.github.com/repos/uvi0n/View/releases/latest' || opts.credentials !== 'omit') throw Error('Wrong endpoint');
+        called++;
+        return result;
+      };
+      check.click();
+      for (let i=0; check.disabled && i<100; i++) await new Promise(r=>setTimeout(r,10));
+      return status.textContent;
+    };
+    return {
+      newer: await run({ok:true,json:async()=>({tag_name:'v0.10.0'})}),
+      older: await run({ok:true,json:async()=>({tag_name:'v0.1.1'})}),
+      failure: await run({ok:false,status:403}),
+      malformed: await run({ok:true,json:async()=>({tag_name:'<b>bad</b>'})}),
+      called
+    };
+  })()`,returnByValue:true,awaitPromise:true},g.sessionId);
+  assert.deepEqual(simulated.result.value,{
+    newer:'Доступна версия 0.10.0. Скачай архив ниже.',
+    older:'Новой версии нет.',
+    failure:'Не удалось проверить версию. Можно открыть релизы вручную.',
+    malformed:'Не удалось проверить версию. Можно открыть релизы вручную.',
+    called:4
+  });
+
+  console.log('Update check: newer, older, network failure and malformed tags passed');
 })().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{
   try{await Promise.race([send('Browser.close'),new Promise(r=>setTimeout(r,500))]);}catch{}
   proc.kill();

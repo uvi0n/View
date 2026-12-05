@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Как пользоваться View</title>
+  <link rel="stylesheet" href="guide.css">
+  <script defer src="guide.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/48.png" width="48" height="48" alt="">
+      <div><p class="brand">VIEW</p><h1>Видео поверх игры</h1></div>
+    </header>
+    <section aria-labelledby="start">
+      <h2 id="start">Быстрый старт</h2>
+      <ol>
+        <li>Запусти ролик на YouTube или другом сайте с обычным видеоплеером.</li>
+        <li>Нажми значок View или <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> в браузере. Если значок скрыт, закрепи View через меню расширений.</li>
+        <li>Перетащи окно в угол. Потяни за край, чтобы поменять размер.</li>
+      </ol>
+      <p class="note"><strong>Для Dota 2:</strong> выбери «Окно без рамки». Эксклюзивный полный экран может перекрывать плавающее окно. Не закрывай вкладку с роликом.</p>
+    </section>
+    <section aria-labelledby="help">
+      <h2 id="help">Если окно не открылось</h2>
+      <details>
+        <summary>Значок показывает «?»</summary>
+        <p>Сначала запусти видео. Для встроенного плеера открой ролик на сайте-источнике и снова нажми View.</p>
+      </details>
+      <details>
+        <summary>Значок показывает «!»</summary>
+        <p>Наведи курсор на значок, чтобы увидеть причину. Некоторые плееры и служебные страницы браузера не поддерживают этот режим.</p>
+      </details>
+      <details>
+        <summary>Не работает сочетание клавиш</summary>
+        <p>Попробуй нажать значок View. Чтобы изменить сочетание, открой <code>chrome://extensions/shortcuts</code> или <code>edge://extensions/shortcuts</code>.</p>
+      </details>
+    </section>
+    <section aria-labelledby="updates">
+      <h2 id="updates">Обновления <span class="version" id="installed-version"></span></h2>
+      <button id="update-check" type="button">Проверить обновления</button>
+      <p class="note" id="update-status" role="status" aria-live="polite">Проверка по кнопке, без фоновых запросов.</p>
+      <p><a class="download" href="https://github.com/uvi0n/View/releases/latest/download/View-Chrome-Edge.zip">Скачать архив</a> · <a href="https://github.com/uvi0n/View/releases">Все релизы</a></p>
+      <p class="update-help">Распакуй архив поверх прежней папки проекта. В списке расширений нажми «Перезагрузить» на карточке View. Для распакованной версии автоустановка недоступна.</p>
+    </section>
+
+    <footer>Не захватывает экран, не передаёт видео и не подключается к игре.</footer>
+  </main>
+</body>
+</html>

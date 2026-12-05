@@ -9,6 +9,7 @@ const script = fs.readFileSync(path.join(root,manifest.background.service_worker
 assert.deepEqual(manifest.permissions,['activeTab','scripting']);
 assert.equal(manifest.commands._execute_action.suggested_key.default,'Alt+Shift+P');
 assert.equal(manifest.host_permissions,undefined);
+assert.deepEqual(manifest.options_ui,{page:'guide.html',open_in_tab:true});
 for (const [size,filename] of Object.entries(manifest.icons)) {
   const b = fs.readFileSync(path.join(root,filename));
   assert.equal(b.readUInt32BE(16),+size);
@@ -34,7 +35,7 @@ function video(d,name,w,h,playing,extra={}) {
   return v;
 }
 const chrome={
-  action:{onClicked:{addListener:fn=>handler=fn},setBadgeText:async x=>badge=x.text,setTitle:async ()=>{}},
+  action:{onClicked:{addListener:fn=>handler=fn},setBadgeText:async x=>badge=x.text,setTitle:async ()=>{},setBadgeBackgroundColor:async ()=>{}},
   scripting:{async executeScript({target,func}){
     assert.deepEqual(Object.keys(target),['tabId']);
     if(restricted) throw Error();
@@ -50,6 +51,7 @@ vm.runInNewContext(script,{chrome});
   video(top,'blocked',1000,900,true,{disablePictureInPicture:true});
   video(top,'hidden',1000,900,true,{style:{visibility:'hidden'}});
   await handler({id:1}); assert.equal(actual,'main'); assert.equal(badge,'');
+  top.createTreeWalker=()=>{throw Error('closing should skip traversal')};
   await handler({id:1}); assert.equal(actual,'closed');
   top=doc(); video(top,'blocked',1000,900,true,{disablePictureInPicture:true});
   await handler({id:1}); assert.equal(badge,'!');
