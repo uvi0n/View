@@ -72,11 +72,16 @@
     const key=width+':'+height;
     if(key!==lastFit){lastFit=key;send('fit',{width,height});}
   }
+  function waitForFrame() {
+    if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(firstFrame);
+    else video.addEventListener('loadeddata',firstFrame,{once:true});
+  }
   function firstFrame() {
     // rVFC announces a frame submitted to the compositor, not a fully painted
     // WebView. Keep the native preview up through an intervening render pass.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if(delivered || !video.srcObject || video.readyState<2 || !video.videoWidth)return;
+      if(delivered || !video.srcObject)return;
+      if(video.readyState<2 || !video.videoWidth){waitForFrame();return;}
       delivered=true;
       fit();
       const {videoWidth:width, videoHeight:height}=video;
@@ -106,8 +111,7 @@
     peer.ontrack=({track})=>{
       if (track.kind!=='video' || video.srcObject) return;
       video.srcObject=new MediaStream([track]);
-      if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(firstFrame);
-      else video.addEventListener('loadeddata',firstFrame,{once:true});
+      waitForFrame();
       void video.play().catch(()=>{});
     };
     try{
