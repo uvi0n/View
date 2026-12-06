@@ -113,7 +113,7 @@ proc.stdio[3].on('error',()=>{});
     throw Error('View guide did not load: '+JSON.stringify(diagnose.result.value));
   }
   const check=await send('Runtime.evaluate',{expression:'document.fonts.ready.then(()=>({heading:document.querySelector("h1").textContent,faq:document.querySelectorAll("details").length,overflow:document.documentElement.scrollWidth>innerWidth,theme:getComputedStyle(document.documentElement).backgroundColor}))',returnByValue:true,awaitPromise:true},g.sessionId);
-  assert.deepEqual(check.result.value,{heading:'Видео поверх игры',faq:3,overflow:false,theme:'rgb(14, 19, 33)'});
+  assert.deepEqual(check.result.value,{heading:'Видео в окне',faq:3,overflow:false,theme:'rgb(14, 19, 33)'});
   console.log('View guide loaded from installed extension at 320px with dark CSS and no horizontal overflow');
   const shortcuts=await send('Runtime.evaluate',{expression:`(async()=> {
     const key = document.querySelector('#video-shortcut');
@@ -150,7 +150,7 @@ proc.stdio[3].on('error',()=>{});
   console.log('Shortcut guide: native browser command, Mac modifier, fallback, conflict and custom shortcut passed');
 
   const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
-  assert.equal(version.result.value,'0.1.4');
+  assert.equal(version.result.value,'0.1.5');
   if (process.env.VIEW_TEST_LIVE === '1') {
     const live=await send('Runtime.evaluate',{expression:`(async()=> {
       const button = document.querySelector('#update-check');
