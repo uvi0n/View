@@ -36,9 +36,10 @@ function video(d,name,w,h,playing,extra={}) {
 }
 const chrome={
   action:{onClicked:{addListener:fn=>handler=fn},setBadgeText:async x=>badge=x.text,setTitle:async ()=>{},setBadgeBackgroundColor:async ()=>{}},
-  scripting:{async executeScript({target,func}){
+  scripting:{async executeScript({target,func,files}){
     assert.deepEqual(Object.keys(target),['tabId']);
     if(restricted) throw Error();
+    if(files){assert.equal(files.join(','),'captions.js,enhanced.js');return [];}
     return [{result:await vm.runInNewContext('('+func.toString()+')()', {document:top,NodeFilter:{SHOW_ELEMENT:1}})}];
   }}
 };

@@ -10,6 +10,10 @@ async function toggleVideo() {
   // Stay within the active origin. Find visible videos, including open shadow
   // roots and same-origin embeds. No page state is saved or transmitted.
   try {
+    if (globalThis.ViewOpenEnhanced && window.documentPictureInPicture?.window) {
+      window.documentPictureInPicture.window.close();
+      return 'closed';
+    }
     if (document.pictureInPictureElement) {
       await document.exitPictureInPicture();
       return 'closed';
@@ -59,6 +63,7 @@ async function toggleVideo() {
       return 'closed';
     }
     if (!best) return unavailable ? 'blocked' : 'missing';
+    if (globalThis.ViewOpenEnhanced && await globalThis.ViewOpenEnhanced(best.video)) return 'enhanced';
     await best.video.requestPictureInPicture();
     return 'opened';
   } catch (error) {
@@ -78,6 +83,7 @@ chrome.action.onClicked.addListener(async tab => {
   if (!Number.isInteger(tabId)) return;
   let outcome;
   try {
+    await chrome.scripting.executeScript({target:{tabId}, files:['captions.js','enhanced.js']});
     const [main] = await chrome.scripting.executeScript({target:{tabId}, func:toggleVideo});
     outcome = main && main.result;
   } catch {

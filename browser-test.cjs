@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const os=require('node:os');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const root=path.join(__dirname,'extension');
+const root=process.env.VIEW_EXT_PATH||path.join(__dirname,'extension');
 const script=fs.readFileSync(path.join(root,'float.js'),'utf8');
 const chromeCandidates=process.platform==='darwin'
   ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -56,9 +56,62 @@ proc.stdio[3].on('error',()=>{});
   assert.equal(await ev('toggleVideo()',true),'closed');
   assert.equal(await ev('Boolean(document.pictureInPictureElement)'),false);
   console.log('Native picture-in-picture opened and closed in Chrome successfully');
+
+  if (process.env.VIEW_ENHANCED_FIXTURE) {
+    const read=n=>fs.readFileSync(path.join(root,n),'utf8');
+    const movie=fs.readFileSync(process.env.VIEW_ENHANCED_FIXTURE);
+    const http=require('node:http');
+    const server=http.createServer((req,res)=>{
+      if(req.url==='/fixture.webm'){
+        const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
+        const start=m?Number(m[1]):0, end=m&&m[2]?Math.min(Number(m[2]),movie.length-1):movie.length-1;
+        if(start>=movie.length||start>end){res.writeHead(416,{'Content-Range':'bytes */'+movie.length});res.end();return;}
+        const headers={'Content-Type':'video/webm','Content-Length':end-start+1,'Accept-Ranges':'bytes'};
+        if(m)headers['Content-Range']='bytes '+start+'-'+end+'/'+movie.length;
+        res.writeHead(m?206:200,headers);res.end(movie.subarray(start,end+1));return;
+      }
+      if(req.url==='/fixture.vtt'){res.writeHead(200,{'Content-Type':'text/vtt'});res.end('WEBVTT\n\n00:00:00.000 --> 00:00:29.000\nCaptions test\n\n');return;}
+      res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><meta charset=utf-8><title>View fixture</title><video style="width:640px;height:360px" muted playsinline src="/fixture.webm"><track kind="captions" label="English" srclang="en" src="/fixture.vtt" default></video>');
+    });
+    try {
+      await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+      await send('Page.enable',{},sessionId);
+      await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port},sessionId);
+      for(let i=0;i<80;i++){
+        if(await ev('Boolean(document.querySelector("video")?.videoWidth)')) break;
+        await new Promise(resolve=>setTimeout(resolve,75));
+      }
+      assert.equal(await ev('Boolean(document.querySelector("video")?.videoWidth)'),true);
+      await ev('document.querySelector("video").play()',true);
+      await ev(read('captions.js')+'\n'+read('enhanced.js')+'\n'+script.split('const errors =')[0]+';true');
+      const opened=await ev('toggleVideo()',true);
+      assert.equal(opened,'enhanced');
+      const capture=await ev('(async()=>{let w=window.documentPictureInPicture.window,d=w.document;const v=d.querySelector("#view-image");for(let i=0;i<80&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,25));return {width:v.videoWidth,muted:v.muted,audio:v.srcObject.getAudioTracks().length,caption:d.querySelector("#view-captions").textContent,videoConnected:document.querySelector("video").isConnected};})()');
+      assert.ok(capture.width>0);assert.equal(capture.muted,true);assert.equal(capture.audio,0);assert.equal(capture.caption,'Captions test');assert.equal(capture.videoConnected,true);
+      assert.equal(await ev('window.documentPictureInPicture.window.document.querySelector("#view-picture").click();document.querySelector("video").paused'),true);
+      const controls=await ev('(async()=>{const v=document.querySelector("video"),w=window.documentPictureInPicture.window,d=w.document;v.currentTime=12;await new Promise(r=>v.addEventListener("seeked",r,{once:true}));d.querySelector("#view-forward").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const seek=v.currentTime;d.querySelector("#view-back").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const back=v.currentTime;const volume=d.querySelector("#view-volume");volume.value=42;volume.dispatchEvent(new Event("input"));const mute=d.querySelector("#view-mute");mute.click();return {seek,back,volume:v.volume,muted:v.muted};})()');
+      assert.deepEqual(controls,{seek:22,back:12,volume:0.42,muted:true});
+      const pin=await ev('(async()=>{const w=window.documentPictureInPicture.window;w.document.querySelector("#view-pin").click();for(let i=0;i<50&&window.documentPictureInPicture.window;i++)await new Promise(r=>setTimeout(r,25));return Boolean(viewPinHost?.isConnected)&&!window.documentPictureInPicture.window;})()');
+      assert.equal(pin,true);
+      assert.equal(await ev('toggleVideo()',true),'enhanced');
+      assert.equal(await ev('toggleVideo()',true),'closed');
+      console.log('Enhanced view: real captured video, captions, pause, ±10s, volume/mute, unpin, and re-pin passed');
+    } finally {server.closeAllConnections();server.close();}
+  }
+
   const guide=await send('Target.createTarget',{url:'chrome-extension://'+loaded.id+'/guide.html'});
   const g=await send('Target.attachToTarget',{targetId:guide.targetId,flatten:true});
   await send('Emulation.setDeviceMetricsOverride',{width:320,height:680,deviceScaleFactor:1,mobile:false},g.sessionId);
+  let loadedGuide = false;
+  for(let i=0;i<60;i++){
+    const ready=await send('Runtime.evaluate',{expression:'Boolean(document.querySelector("#installed-version")) && document.readyState === "complete"',returnByValue:true},g.sessionId);
+    if(ready.result.value){loadedGuide=true;break;}
+    await new Promise(resolve=>setTimeout(resolve,80));
+  }
+  if(!loadedGuide){
+    const diagnose=await send('Runtime.evaluate',{expression:'({href:location.href,title:document.title,text:document.body?.textContent?.slice(0,150)})',returnByValue:true},g.sessionId);
+    throw Error('View guide did not load: '+JSON.stringify(diagnose.result.value));
+  }
   const check=await send('Runtime.evaluate',{expression:'document.fonts.ready.then(()=>({heading:document.querySelector("h1").textContent,faq:document.querySelectorAll("details").length,overflow:document.documentElement.scrollWidth>innerWidth,theme:getComputedStyle(document.documentElement).backgroundColor}))',returnByValue:true,awaitPromise:true},g.sessionId);
   assert.deepEqual(check.result.value,{heading:'Видео поверх игры',faq:3,overflow:false,theme:'rgb(14, 19, 33)'});
   console.log('View guide loaded from installed extension at 320px with dark CSS and no horizontal overflow');
@@ -97,7 +150,7 @@ proc.stdio[3].on('error',()=>{});
   console.log('Shortcut guide: native browser command, Mac modifier, fallback, conflict and custom shortcut passed');
 
   const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
-  assert.equal(version.result.value,'0.1.3');
+  assert.equal(version.result.value,'0.1.4');
   if (process.env.VIEW_TEST_LIVE === '1') {
     const live=await send('Runtime.evaluate',{expression:`(async()=> {
       const button = document.querySelector('#update-check');
