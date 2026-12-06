@@ -6,7 +6,7 @@
 
 [Скачать ZIP напрямую](https://github.com/uvi0n/View/releases/latest/download/View-Chrome-Edge.zip) · [Все релизы](https://github.com/uvi0n/View/releases)
 
-Один архив для Chrome и Edge на Windows и macOS. Safari не поддерживается.
+Один архив для Chrome и Edge на Windows и macOS. Safari не поддерживается. [PiP проверен в Chrome на Apple Silicon и Intel](https://github.com/uvi0n/View/actions/runs/47592541979/attempts/2).
 
 ## Установка
 
