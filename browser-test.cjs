@@ -91,11 +91,11 @@ proc.stdio[3].on('error',()=>{});
       assert.equal(await ev('window.documentPictureInPicture.window.document.querySelector("#view-picture").click();document.querySelector("video").paused'),true);
       const controls=await ev('(async()=>{const v=document.querySelector("video"),w=window.documentPictureInPicture.window,d=w.document;v.currentTime=12;await new Promise(r=>v.addEventListener("seeked",r,{once:true}));d.querySelector("#view-forward").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const seek=v.currentTime;d.querySelector("#view-back").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const back=v.currentTime;const volume=d.querySelector("#view-volume");volume.value=42;volume.dispatchEvent(new Event("input"));const mute=d.querySelector("#view-mute");mute.click();return {seek,back,volume:v.volume,muted:v.muted};})()');
       assert.deepEqual(controls,{seek:22,back:12,volume:0.42,muted:true});
-      const pin=await ev('(async()=>{const w=window.documentPictureInPicture.window;w.document.querySelector("#view-pin").click();for(let i=0;i<50&&window.documentPictureInPicture.window;i++)await new Promise(r=>setTimeout(r,25));return Boolean(viewPinHost?.isConnected)&&!window.documentPictureInPicture.window;})()');
-      assert.equal(pin,true);
-      assert.equal(await ev('toggleVideo()',true),'enhanced');
+
+      const hover=await ev('(async()=>{const w=window.documentPictureInPicture.window,d=w.document;const c=d.querySelector("#view-controls"),f=d.querySelector("#view-picture");const read=()=>({opacity:w.getComputedStyle(c).opacity,hit:w.getComputedStyle(c).pointerEvents,full:Math.abs(f.getBoundingClientRect().height-w.innerHeight)<1});d.body.dispatchEvent(new w.PointerEvent("pointerleave"));await new Promise(r=>setTimeout(r,200));const idle=read();d.body.dispatchEvent(new w.PointerEvent("pointerenter"));await new Promise(r=>setTimeout(r,200));const shown=read();d.body.dispatchEvent(new w.PointerEvent("pointerleave"));await new Promise(r=>setTimeout(r,200));return {idle,shown,left:read(),pin:!!d.querySelector("#view-pin")};})()');
+      assert.deepEqual(hover,{idle:{opacity:'0',hit:'none',full:true},shown:{opacity:'1',hit:'auto',full:true},left:{opacity:'0',hit:'none',full:true},pin:false});
       assert.equal(await ev('toggleVideo()',true),'closed');
-      console.log('Enhanced view: real captured video, captions, pause, ±10s, volume/mute, unpin, and re-pin passed');
+      console.log('View: video fills window; controls and hit area only on hover, no misleading pin button');
     } finally {server.closeAllConnections();server.close();}
   }
 
@@ -150,7 +150,7 @@ proc.stdio[3].on('error',()=>{});
   console.log('Shortcut guide: native browser command, Mac modifier, fallback, conflict and custom shortcut passed');
 
   const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
-  assert.equal(version.result.value,'0.1.5');
+  assert.equal(version.result.value,'0.1.6');
   if (process.env.VIEW_TEST_LIVE === '1') {
     const live=await send('Runtime.evaluate',{expression:`(async()=> {
       const button = document.querySelector('#update-check');
@@ -194,7 +194,7 @@ proc.stdio[3].on('error',()=>{});
   });
 
   console.log('Update check: newer, older, network failure and malformed tags passed');
-})().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{
+})().catch(e=>{console.error(e.stack);process.exitCode=1;}).finally(async()=>{
   try{await Promise.race([send('Browser.close'),new Promise(r=>setTimeout(r,500))]);}catch{}
   proc.kill();
   proc.stdio[3].destroy();proc.stdio[4].destroy();

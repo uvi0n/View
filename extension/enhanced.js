@@ -1,36 +1,5 @@
 'use strict';
 
-var viewPinHost;
-function removeViewPin() { viewPinHost?.remove(); viewPinHost=null; }
-function pinIcon(doc,pinned) {
-  const ns='http://www.w3.org/2000/svg';
-  const svg=doc.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');
-  svg.setAttribute('width','19');svg.setAttribute('height','19');svg.setAttribute('aria-hidden','true');
-  const p=doc.createElementNS(ns,'path');p.setAttribute('fill','none');
-  p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.65');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');
-  p.setAttribute('d',pinned?'M8 5h8l-1 6 3 3v2H6v-2l3-3-1-6m4 11v4M3 3l18 18':'M8 5h8l-1 6 3 3v2H6v-2l3-3-1-6m4 11v4');
-  svg.append(p);return svg;
-}
-function showViewPin(video) {
-  removeViewPin();
-  if(!video.isConnected)return;
-  const host=document.createElement('div'); viewPinHost=host;
-  for(const [k,v] of Object.entries({position:'fixed',right:'18px',bottom:'18px','z-index':'2147483647'}))host.style.setProperty(k,v,'important');
-  const root=host.attachShadow({mode:'closed'});
-  const button=document.createElement('button');button.type='button';
-  button.title='Закрепить видео поверх окон';button.setAttribute('aria-label',button.title);
-  button.style.cssText='all:initial; cursor:pointer; display:grid; place-items:center; box-sizing:border-box; width:42px;height:42px; border:1px solid #536583; border-radius:12px; color:#e7eeff; background:#1b2435; box-shadow:0 3px 16px #0008;';
-  button.append(pinIcon(document,false));root.append(button);document.documentElement.append(host);
-  button.addEventListener('keydown',e=>{if(e.key==='Escape')removeViewPin();});
-  video.addEventListener('emptied',()=>{if(viewPinHost===host)removeViewPin();},{once:true});
-  button.addEventListener('click',async ()=>{
-    if(await globalThis.ViewOpenEnhanced(video))return;
-    if(video.isConnected&&!video.disablePictureInPicture&&video.ownerDocument.pictureInPictureEnabled) {
-      try {await video.requestPictureInPicture(); removeViewPin();} catch {}
-    }
-  });
-}
-
 globalThis.ViewOpenEnhanced = async function (video) {
   const request = window.documentPictureInPicture;
   if (!request || video.ownerDocument !== document || video.mediaKeys || !video.videoWidth ||
@@ -43,12 +12,11 @@ globalThis.ViewOpenEnhanced = async function (video) {
       return false;
     }
     const width = 460;
-    win = await request.requestWindow({width, height:Math.round(width*video.videoHeight/video.videoWidth)+58});
+    win = await request.requestWindow({width, height:Math.round(width*video.videoHeight/video.videoWidth)});
   } catch {
     stream?.getTracks().forEach(track => track.stop());
     return false;
   }
-  removeViewPin();
   const life = new AbortController();
   const tracks = stream.getTracks();
   const imageTracks = stream.getVideoTracks();
@@ -61,12 +29,15 @@ globalThis.ViewOpenEnhanced = async function (video) {
     const style = doc.createElement('style');
     style.textContent = [
       ':root{color-scheme:dark;font:13px system-ui,sans-serif;background:#10131a;color:#fff}',
-      '*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}',
-      '#view-picture{position:relative;min-height:0;background:#000;display:grid;place-items:center;cursor:pointer}',
+      '*{box-sizing:border-box}body{margin:0;height:100dvh;position:relative;overflow:hidden}',
+      '#view-picture{position:absolute;inset:0;min-height:0;background:#000;display:grid;place-items:center;cursor:pointer}',
       '#view-image{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}',
       '#view-captions{position:absolute;bottom:5%;left:4%;right:4%;text-align:center;pointer-events:none;white-space:pre-line;font-size:clamp(14px,4.4vw,27px);font-weight:550;line-height:1.55;text-shadow:0 2px 3px #000}',
       '#view-captions span{display:inline;padding:1px 5px;background:#000d;border-radius:4px;box-decoration-break:clone}',
-      '#view-controls{padding:3px 8px 7px;display:grid;gap:3px;background:#151a24}',
+      '#view-controls{position:absolute;inset:auto 0 0;padding:16px 9px 5px;display:grid;gap:1px;background:linear-gradient(transparent,rgba(0,0,0,.75) 45%,rgba(0,0,0,.91));opacity:0;pointer-events:none;transition:opacity 130ms ease}',
+      'body[data-view-pointer] #view-controls,body[data-view-keys] #view-controls:focus-within{opacity:1;pointer-events:auto}',
+      'body[data-view-pointer] #view-captions,body[data-view-keys]:has(#view-controls:focus-within) #view-captions{bottom:min(73px,35%)}',
+      '@media(prefers-reduced-motion:reduce){#view-controls{transition:none}}',
       '#view-buttons{display:flex;align-items:center;gap:4px;min-width:0}',
       'button{min-height:38px;min-width:34px;border:0;border-radius:8px;color:#fff;background:transparent;font:600 13px system-ui;cursor:pointer}',
       'button:hover,button[aria-pressed=true]{background:#293754}button:focus-visible,input:focus-visible,#view-picture:focus-visible{outline:2px solid #8aafff;outline-offset:-2px}',
@@ -96,6 +67,13 @@ globalThis.ViewOpenEnhanced = async function (video) {
     const captionBox=put(frame,'div','view-captions'); const captions=put(captionBox,'span');
     captionBox.hidden=true;
     const controls=put(doc.body,'footer','view-controls');
+    const enter=()=>{doc.body.dataset.viewPointer='';delete doc.body.dataset.viewKeys;};
+    const leave=()=>{delete doc.body.dataset.viewPointer;};
+    on(doc.body,'pointerenter',enter);
+    on(doc.body,'pointerleave',leave);
+    on(doc.body,'pointerdown',()=>{delete doc.body.dataset.viewKeys;});
+    doc.addEventListener('keydown',ev=>{if(ev.key==='Tab')doc.body.dataset.viewKeys='';},{capture:true,signal:life.signal});
+    on(win,'blur',leave);
     const seek=range(controls,'view-seek','Позиция видео',0,0.1);
     const buttons=put(controls,'div','view-buttons');
     const toggle=()=>{ if (video.paused || video.ended) void video.play().catch(()=>{}); else video.pause(); };
@@ -113,10 +91,6 @@ globalThis.ViewOpenEnhanced = async function (video) {
     const back=makeButton(buttons,'view-tab','Вернуться к видео на вкладке','↗',()=>{
       win.close(); window.focus();
     });
-    const pin=makeButton(buttons,'view-pin','Открепить: вернуть видео во вкладку','',()=>{
-      showViewPin(video); win.close(); window.focus();
-    });
-    pin.append(pinIcon(doc,true));
     const captionsFeed=globalThis.ViewCaptions?.({video, output:captions, signal:life.signal, onState(visible,available,hasText){
       captionBox.hidden=!hasText;
       cc.setAttribute('aria-pressed',String(visible));
