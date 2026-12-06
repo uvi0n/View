@@ -7,7 +7,7 @@ const root = path.join(__dirname,'extension');
 const manifest = JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
 const script = fs.readFileSync(path.join(root,manifest.background.service_worker),'utf8');
 assert.deepEqual(manifest.permissions,['activeTab','scripting']);
-assert.equal(manifest.commands._execute_action.suggested_key.default,'Alt+Shift+P');
+assert.deepEqual(manifest.commands._execute_action.suggested_key,{default:'Alt+Shift+P',mac:'Option+Shift+P'});
 assert.equal(manifest.host_permissions,undefined);
 assert.deepEqual(manifest.options_ui,{page:'guide.html',open_in_tab:true});
 for (const [size,filename] of Object.entries(manifest.icons)) {

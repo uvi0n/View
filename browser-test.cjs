@@ -6,7 +6,16 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const root=path.join(__dirname,'extension');
 const script=fs.readFileSync(path.join(root,'float.js'),'utf8');
-const chrome=process.env.ProgramFiles+'\\Google\\Chrome\\Application\\chrome.exe';
+const chromeCandidates=process.platform==='darwin'
+  ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+    path.join(os.homedir(),'Applications/Google Chrome.app/Contents/MacOS/Google Chrome')]
+  : process.platform==='win32'
+    ? [path.join(process.env.ProgramFiles || 'C:/Program Files','Google','Chrome','Application','chrome.exe'),
+      path.join(process.env.LOCALAPPDATA || os.homedir(),'Google','Chrome','Application','chrome.exe')]
+    : ['/usr/bin/google-chrome','/usr/bin/chromium'];
+const chrome=process.env.VIEW_CHROME_BIN || chromeCandidates.find(file=>fs.existsSync(file));
+assert.ok(chrome,'Chrome not found; set VIEW_CHROME_BIN to your Chrome binary');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'View-browser-test-'));
 const proc=spawn(chrome,['--headless=new','--remote-debugging-pipe','--enable-unsafe-extension-debugging','--disable-background-networking','--no-first-run','--no-default-browser-check','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});
 const pending=new Map();let id=0, buf=Buffer.alloc(0);
@@ -53,8 +62,42 @@ proc.stdio[3].on('error',()=>{});
   const check=await send('Runtime.evaluate',{expression:'document.fonts.ready.then(()=>({heading:document.querySelector("h1").textContent,faq:document.querySelectorAll("details").length,overflow:document.documentElement.scrollWidth>innerWidth,theme:getComputedStyle(document.documentElement).backgroundColor}))',returnByValue:true,awaitPromise:true},g.sessionId);
   assert.deepEqual(check.result.value,{heading:'Видео поверх игры',faq:3,overflow:false,theme:'rgb(14, 19, 33)'});
   console.log('View guide loaded from installed extension at 320px with dark CSS and no horizontal overflow');
+  const shortcuts=await send('Runtime.evaluate',{expression:`(async()=> {
+    const key = document.querySelector('#video-shortcut');
+    const wrap = document.querySelector('#video-shortcut-wrap');
+    const hint = document.querySelector('#shortcut-help');
+    const actualGet = chrome.commands.getAll.bind(chrome.commands);
+    const actualPlatform = chrome.runtime.getPlatformInfo.bind(chrome.runtime);
+    await showShortcut();
+    const [actual, platform] = await Promise.all([actualGet(), actualPlatform()]);
+    const cmd = actual.find(c=>c.name === '_execute_action');
+    const real = key.textContent;
+    const validReal = cmd ? (cmd.shortcut ? !wrap.hidden && real.length > 0 : wrap.hidden && !hint.hidden) : real.length > 0;
+    async function fake(os, commands) {
+      wrap.hidden = false;
+      hint.hidden = true;
+      chrome.runtime.getPlatformInfo=async () => ({os});
+      chrome.commands.getAll=async () => commands;
+      await showShortcut();
+      return {text:key.textContent,hidden:wrap.hidden,help:!hint.hidden};
+    }
+    const option = await fake('mac',[{name:'_execute_action',shortcut:'Alt+Shift+P'}]);
+    const old = await fake('mac',[]);
+    const conflict = await fake('mac',[{name:'_execute_action',shortcut:''}]);
+    const custom = await fake('win',[{name:'_execute_action',shortcut:'Ctrl+Shift+X'}]);
+    return {validReal, platform:platform.os, option, old, conflict, custom};
+  })()`,returnByValue:true,awaitPromise:true},g.sessionId);
+  assert.deepEqual(shortcuts.result.value,{
+    validReal:true,platform:{darwin:'mac',win32:'win',linux:'linux'}[process.platform],
+    option:{text:'Option + Shift + P',hidden:false,help:false},
+    old:{text:'Option + Shift + P',hidden:false,help:false},
+    conflict:{text:'Option + Shift + P',hidden:true,help:true},
+    custom:{text:'Ctrl + Shift + X',hidden:false,help:false}
+  });
+  console.log('Shortcut guide: native browser command, Mac modifier, fallback, conflict and custom shortcut passed');
+
   const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
-  assert.equal(version.result.value,'0.1.2');
+  assert.equal(version.result.value,'0.1.3');
   if (process.env.VIEW_TEST_LIVE === '1') {
     const live=await send('Runtime.evaluate',{expression:`(async()=> {
       const button = document.querySelector('#update-check');

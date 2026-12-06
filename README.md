@@ -2,12 +2,18 @@
 
 Расширение для Chrome и Edge: открывает уже запущенное видео с активной вкладки в штатном плавающем окне браузера. YouTube открывай обычной страницей с роликом, а не через встроенный проигрыватель на другом сайте.
 
+[![Скачать View (Windows · Chrome и Edge)](branding/download-windows.svg)](https://github.com/uvi0n/View/releases/latest/download/View-Chrome-Edge.zip) [![Скачать View для Mac (macOS · Chrome и Edge)](branding/download-macos.svg)](https://github.com/uvi0n/View/releases/latest/download/View-Chrome-Edge.zip)
+
+[Скачать ZIP напрямую](https://github.com/uvi0n/View/releases/latest/download/View-Chrome-Edge.zip) · [Все релизы](https://github.com/uvi0n/View/releases)
+
+Один архив для Chrome и Edge на Windows и macOS. Safari не поддерживается.
+
 ## Установка
 
 1. Открой chrome://extensions/ (Chrome) или edge://extensions/ (Edge).
 2. Включи «Режим разработчика» на странице расширений.
 3. Нажми «Загрузить распакованное расширение» и выбери папку extension рядом с этим файлом.
-4. Закрепи View через меню расширений. Запусти ролик и нажми значок View или Alt+Shift+P, пока вкладка активна. Повторное нажатие закрывает окно. Если сочетание занято, назначь своё на странице chrome://extensions/shortcuts или edge://extensions/shortcuts.
+4. Закрепи View через меню расширений. Запусти ролик и нажми значок View или сочетание клавиш, пока вкладка активна: Alt+Shift+P на Windows, Option+Shift+P на Mac. Повторное нажатие закрывает окно. Если сочетание занято, назначь своё на странице chrome://extensions/shortcuts или edge://extensions/shortcuts.
 
 После установки: правый клик по значку View → «Параметры», чтобы открыть короткую памятку. Сам значок всё так же переключает видео одним нажатием.
 

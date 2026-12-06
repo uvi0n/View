@@ -6,6 +6,31 @@ const check = document.querySelector('#update-check');
 const status = document.querySelector('#update-status');
 document.querySelector('#installed-version').textContent = current;
 
+const shortcutWrap = document.querySelector('#video-shortcut-wrap');
+const shortcutKey = document.querySelector('#video-shortcut');
+const shortcutHelp = document.querySelector('#shortcut-help');
+
+async function showShortcut() {
+  let mac = false;
+  try {
+    mac = (await chrome.runtime.getPlatformInfo()).os === 'mac';
+    shortcutKey.textContent = mac ? 'Option + Shift + P' : 'Alt + Shift + P';
+    const action = (await chrome.commands.getAll()).find(command => command.name === '_execute_action');
+    if (!action) return; // Older Chromium builds omit the action command.
+    if (!action.shortcut) {
+      shortcutWrap.hidden = true;
+      shortcutHelp.hidden = false;
+      return;
+    }
+    shortcutKey.textContent = action.shortcut.split('+').map(part => mac && part === 'Alt' ? 'Option' : part).join(' + ');
+  } catch {
+    // The toolbar is always available, even if shortcut inspection is blocked.
+  }
+}
+
+void showShortcut();
+
+
 function parseVersion(value) {
   if (typeof value !== 'string' || !/^v?[0-9]{1,5}(?:\.[0-9]{1,5}){2}$/.test(value)) return null;
   return value.replace(/^v/, '').split('.').map(Number);
