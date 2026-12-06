@@ -12,7 +12,7 @@ $payload=Join-Path $root 'ViewDesktop'
 $exe=Join-Path $payload 'ViewDesktop.exe'
 $manifest=Join-Path $payload 'view-native.json'
 $extension=Get-Content -LiteralPath (Join-Path $root 'extension\manifest.json') -Raw | ConvertFrom-Json
-if($extension.name -cne 'View' -or $extension.version -cne '0.2.4'){throw 'This installer requires the original View 0.2.4 package.'}
+if($extension.name -cne 'View' -or $extension.version -cne '0.2.5'){throw 'This installer requires the original View 0.2.5 package.'}
 foreach($n in @('ViewDesktop.exe','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','player\player.html','player\player.css','player\player.js')){
   $f=Join-Path $payload $n
   if(!(Test-Path -LiteralPath $f -PathType Leaf)){throw "Missing View Desktop asset: $n"}

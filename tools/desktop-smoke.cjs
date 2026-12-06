@@ -156,6 +156,18 @@ function reg(args){return execFileSync('reg.exe',args,{windowsHide:true,stdio:'p
    assert.deepEqual(await v("[...document.querySelectorAll('.top-actions button')].map(e=>e.id)"),['pin','return','close']);
    assert.deepEqual(await v("[...document.querySelectorAll('.row button')].map(e=>e.id)"),['back','play','next','mute','cc']);
    assert.equal(await v("document.querySelector('video').getBoundingClientRect().width"),684);
+   // Verify the visible controls still receive clicks and corner/edge hit boxes scale in CSS DIPs.
+   for(const scale of [1,1.25,2]){
+     await send('Emulation.setDeviceMetricsOverride',{width:300,height:180,deviceScaleFactor:scale,mobile:false},playerId);
+     assert.equal(await v('devicePixelRatio'),scale);
+     const hits=await v("([[11,11],[288,11],[11,168],[288,168],[150,3],[3,86]]).map(([x,y])=>document.elementFromPoint(x,y).dataset.edge)");
+     assert.deepEqual(hits,['top-left','top-right','bottom-left','bottom-right','top','left']);
+     const d=await v("document.querySelector('.resize-top-left').getBoundingClientRect().width");
+     assert.equal(d*scale,13*scale);
+     assert.equal(await v("document.elementFromPoint(14,14).dataset.edge??null"),null);
+     assert.equal(await v("(()=>{const r=document.querySelector('#close').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('button')?.id})()"),'close');
+   }
+   await send('Emulation.setDeviceMetricsOverride',{width:684,height:386,deviceScaleFactor:2,mobile:false},playerId);
    const record=async theme=>{
      await v("window.viewReceive({kind:'appearance',theme:"+JSON.stringify(theme)+"});true");
      assert.equal(await v("document.documentElement.dataset.theme"),theme);

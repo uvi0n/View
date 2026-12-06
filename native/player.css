@@ -39,12 +39,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid #bad6ff; outline-
 @media (max-width: 440px) { .time { display: none; } }
 @media (max-width: 300px) { .icon { width: 29px; height: 30px; } .controls { padding-inline: 5px; } .row { gap: 0; } }
 @media (max-width: 233px) { .icon { width: 25px; } .volume { width: 25px; } }
+:root { --resize-corner: 13px; }
 .resize { position: absolute; z-index: 3; touch-action: none; }
-.resize-left, .resize-right { top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+.resize-left, .resize-right { top: var(--resize-corner); bottom: var(--resize-corner); width: 5px; cursor: ew-resize; }
 .resize-left { left: 0; }.resize-right { right: 0; }
-.resize-top, .resize-bottom { left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+.resize-top, .resize-bottom { left: var(--resize-corner); right: var(--resize-corner); height: 5px; cursor: ns-resize; }
 .resize-top { top: 0; }.resize-bottom { bottom: 0; }
-.resize-top-left, .resize-top-right, .resize-bottom-left, .resize-bottom-right { width: 8px; height: 8px; }
+.resize-top-left, .resize-top-right, .resize-bottom-left, .resize-bottom-right { width: var(--resize-corner); height: var(--resize-corner); }
 .resize-top-left { top: 0; left: 0; cursor: nwse-resize; }
 .resize-bottom-right { bottom: 0; right: 0; cursor: nwse-resize; }
 .resize-top-right { top: 0; right: 0; cursor: nesw-resize; }
@@ -55,7 +56,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #bad6ff; outline-
 :root { --accent:#c6adff; --accent-text:#d8c8ff; --control-ink:#f7f5ff; --button-bg:#14151bde; --edge:#ffffff30; --hover:#fff2; --track:#ffffff42; --knob:#f7f3ff; --shade:linear-gradient(transparent,#101015ed 37%,#101015fa); }
 :root[data-theme=light] { --accent:#8054cc; --accent-text:#6135aa; --control-ink:#201b2b; --button-bg:#f9f6fff2; --edge:#21182b3a; --hover:#2a214023; --track:#28203745; --knob:#3d295f; --shade:linear-gradient(transparent,#f8f6f9ee 37%,#faf8fcfa); }
 .controls { position:absolute; inset:0; padding:0; background:none; display:block; color:var(--control-ink); }
-.top-actions { position:absolute; top:clamp(7px,2.1vw,15px); right:clamp(7px,2.1vw,15px); display:flex; gap:6px; }
+.top-actions { position:absolute; top:clamp(var(--resize-corner),2.1vw,15px); right:clamp(var(--resize-corner),2.1vw,15px); display:flex; gap:6px; }
 .top-actions .icon { width:34px; height:34px; background:var(--button-bg); border:1px solid var(--edge); }
 .top-actions .icon svg { width:16px; height:16px; }
 .top-actions .icon:hover { background:var(--button-bg); border-color:currentColor; }

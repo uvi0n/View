@@ -1,7 +1,7 @@
 param([string]$Out)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-if(!$Out){$Out=Join-Path $root 'out\release-0.2.4'}
+if(!$Out){$Out=Join-Path $root 'out\release-0.2.5'}
 $Out=[IO.Path]::GetFullPath($Out)
 if(Test-Path -LiteralPath $Out){throw 'Use a new empty output path.'}
 New-Item -ItemType Directory -Path $Out | Out-Null
