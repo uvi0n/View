@@ -1,0 +1,33 @@
+name: View macOS smoke
+
+on:
+  push:
+    branches:
+      - qa/view-macos
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    name: Headless Chrome (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Confirm native runner and browser
+        run: |
+          sw_vers
+          uname -m
+          node --version
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+      - name: Check extension manifest and action
+        run: node test.cjs
+      - name: Install unpacked, check guide and native PiP
+        run: node browser-test.cjs
