@@ -1,5 +1,33 @@
 'use strict';
 
+const themeName='view.appearance.v1';
+const themeChoice=document.querySelector('#theme-choice');
+const themeStatus=document.querySelector('#theme-status');
+let appliedTheme='dark';
+function applyTheme(value){
+  appliedTheme=value==='light'?'light':'dark';
+  document.documentElement.dataset.theme=appliedTheme;
+  const item=themeChoice?.querySelector('input[value="'+appliedTheme+'"]');
+  if(item)item.checked=true;
+}
+if(themeChoice && chrome.storage?.local){
+  themeChoice.disabled=true;
+  void chrome.storage.local.get(themeName).then(data=>applyTheme(data[themeName])).catch(()=>{}).finally(()=>{themeChoice.disabled=false;});
+  chrome.storage.onChanged.addListener((changes,scope)=>{
+    if(scope==='local'&&Object.prototype.hasOwnProperty.call(changes,themeName))applyTheme(changes[themeName].newValue);
+  });
+  themeChoice.addEventListener('change',async event=>{
+    const value=event.target?.value;
+    if(value!=='dark'&&value!=='light')return;
+    const previous=appliedTheme;
+    themeChoice.disabled=true;
+    themeStatus.hidden=true;
+    try{await chrome.storage.local.set({[themeName]:value});applyTheme(value);}
+    catch{applyTheme(previous);themeStatus.textContent='Не удалось сохранить тему.';themeStatus.hidden=false;}
+    finally{themeChoice.disabled=false;}
+  });
+}
+
 const endpoint = 'https://api.github.com/repos/uvi0n/View/releases/latest';
 const downloadBase = 'https://github.com/uvi0n/View/releases/';
 const current = chrome.runtime.getManifest().version;

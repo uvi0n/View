@@ -53,8 +53,8 @@
       paint(seek,0);
       seek.removeAttribute('aria-valuetext');
     }
-    const label=timeText(state.currentTime)+(n(state.duration)&&state.duration>0?' / '+timeText(state.duration):'');
-    if(by('time').textContent!==label)by('time').textContent=label;
+    const times={time:timeText(state.currentTime),'end-time':n(state.duration)&&state.duration>0?timeText(state.duration):''};
+    for(const [id,value] of Object.entries(times))if(by(id).textContent!==value)by(id).textContent=value;
   }
   function showCaptions(data) {
     const enabled = data.enabled===true;
@@ -132,6 +132,7 @@
       if(!pc&&queued.length<64&&data.candidate&&typeof data.candidate.candidate==='string'&&data.candidate.candidate.length<=2048)queued.push(data.candidate);
       else void add(data.candidate);
     }
+    else if(data.kind==='appearance' && (data.theme==='light'||data.theme==='dark'))document.documentElement.dataset.theme=data.theme;
     else if(data.kind==='state')showState(data);
     else if(data.kind==='captions')showCaptions(data);
     else if(data.kind==='pinned'){
@@ -183,7 +184,8 @@
   by('mute').addEventListener('click',()=>control('mute'));
   by('cc').addEventListener('click',()=>control('cc'));
   by('pin').addEventListener('click',()=>send('pin'));
-  by('close').addEventListener('click',()=>send('return'));
+  by('return').addEventListener('click',()=>send('return'));
+  by('close').addEventListener('click',()=>send('close'));
   for(const handle of viewer.querySelectorAll('.resize'))handle.addEventListener('pointerdown',e=>{
     if(e.button===0){e.preventDefault();send('resize',{edge:handle.dataset.edge});}
   });

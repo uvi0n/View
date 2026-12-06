@@ -165,6 +165,7 @@ internal static class Protocol
         }
         if (direction=="browser") {
             if (kind=="offer") return Bounded(Str(data,"sdp"),131072) && Dim(data,"width")>0 && Dim(data,"height")>0;
+            if (kind=="appearance") return data.Count==2 && (Str(data,"theme")=="light" || Str(data,"theme")=="dark");
             if (kind=="preview") return Bounded(Str(data,"jpeg"),120000) && Dim(data,"width")>0 && Dim(data,"height")>0;
             if (kind=="state") return true;
             if (kind=="captions") return Bounded(Str(data,"text"),4000);
@@ -241,6 +242,7 @@ internal sealed class ViewWindow : Form
     private readonly Queue<string> preReady = new Queue<string>();
     private bool ready, hasFrame, sentClosed; private readonly bool quietTest = Environment.GetEnvironmentVariable("VIEW_DESKTOP_QA_HIDDEN")=="1";
     private double ratio=16.0/9.0;
+    private string appearance;
 
     internal ViewWindow(NativeWire wire,IntPtr opener=default(IntPtr))
     {
@@ -326,6 +328,11 @@ internal sealed class ViewWindow : Form
         if(!Protocol.Accept("browser",data)) return;
         string kind=Protocol.Str(data,"kind");
         if(kind=="close"){Close();return;}
+        if(kind=="appearance"){
+            appearance=json;
+            if(ready)web.CoreWebView2.PostWebMessageAsJson(appearance);
+            return;
+        }
         if(kind=="preview"){
             if(!hasFrame) ShowPreview(data);
             return;
@@ -369,6 +376,7 @@ internal sealed class ViewWindow : Form
             case "ready":
                 if(ready)return;
                 ready=true;
+                if(appearance!=null)web.CoreWebView2.PostWebMessageAsJson(appearance);
                 while(preReady.Count>0) web.CoreWebView2.PostWebMessageAsJson(preReady.Dequeue());
                 wire.Send("{\"kind\":\"hostReady\"}");
                 return;

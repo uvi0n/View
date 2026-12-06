@@ -13,6 +13,15 @@
       <img src="icons/48.png" width="48" height="48" alt="">
       <div><p class="brand">VIEW</p><h1>Видео в окне</h1></div>
     </header>
+    <section class="appearance" aria-labelledby="appearance">
+      <div><h2 id="appearance">Оформление</h2><p class="small">Цвет кнопок и настроек. Само видео не меняется.</p></div>
+      <fieldset id="theme-choice" class="theme-choice">
+        <legend class="sr-only">Тема View</legend>
+        <label><input type="radio" name="theme" value="dark" checked><span>Тёмная</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Светлая</span></label>
+      </fieldset>
+      <p id="theme-status" class="small" role="status" hidden></p>
+    </section>
     <section aria-labelledby="start">
       <h2 id="start">Быстрый старт</h2>
       <ol>
@@ -26,8 +35,8 @@
     <section aria-labelledby="pin-help">
       <h2 id="pin-help">Как закрепить видео поверх других окон</h2>
       <ol>
-        <li>Запусти видео и нажми значок View. Плавающее окно уже закреплено: переключись на нужное приложение, не закрывая вкладку с роликом.</li>
-        <li>Наведи курсор на видео, чтобы показать кнопки. Когда курсор уходит, они исчезают. В этом режиме браузер держит окно поверх остальных.</li>
+        <li>Открой окно View. Сначала оно обычное; наведи курсор и нажми булавку, чтобы закрепить поверх окон.</li>
+        <li>Кнопка со стрелкой возвращает в исходную вкладку, не меняя позицию ролика. Крестик закрывает окно View.</li>
       </ol>
       <p class="note">Если игра перекрывает окно, выбери в ней «Окно без рамки». Например, в Dota 2 этот режим находится в настройках видео. На Mac оставь игру и браузер в одном рабочем пространстве.</p>
     </section>

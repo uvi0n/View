@@ -54,6 +54,12 @@ function send(method,params={},sessionId){
 proc.stdio[3].on('error',()=>{});
 const movie=fs.readFileSync(videoPath);
 const server=http.createServer((req,res)=>{
+ if(/^\/player\.(html|css|js)$/.test(req.url)){
+  const mime=req.url.endsWith('.html')?'text/html':req.url.endsWith('.css')?'text/css':'text/javascript';
+  res.writeHead(200,{'Content-Type':mime+'; charset=utf-8'});
+  res.end(fs.readFileSync(path.join(path.dirname(exe),'player',req.url.slice(1))));
+  return;
+ }
  if(req.url==='/fixture.webm'){
   const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
   const start=m?Number(m[1]):0, end=m&&m[2]?Math.min(Number(m[2]),movie.length-1):movie.length-1;
@@ -113,6 +119,58 @@ function reg(args){return execFileSync('reg.exe',args,{windowsHide:true,stdio:'p
  assert.equal(await ev('document.querySelector("video").paused'),true);
  assert.equal(await ev('window.returnSeeks'),0);
  console.log('Native first decoded frame received; source video hid, playback advanced, and original opacity restored on close.');
+ if(process.env.VIEW_PROOF_PATH){
+   const proof=path.resolve(process.env.VIEW_PROOF_PATH);
+   fs.mkdirSync(proof,{recursive:true});
+   const guideUrl='chrome-extension://'+eid+'/guide.html';
+   const guide=(await send('Target.createTarget',{url:guideUrl})).targetId;
+   const guideId=(await send('Target.attachToTarget',{targetId:guide,flatten:true})).sessionId;
+   async function run(s,expression){
+     const ans=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},s);
+     if(ans.exceptionDetails)throw Error(JSON.stringify(ans.exceptionDetails));
+     return ans.result.value;
+   }
+   assert.equal(await wait(()=>run(guideId,
+     "document.querySelector('[name=theme][value=dark]')?.checked && !document.querySelector('#theme-choice')?.disabled"),70),true);
+   await run(guideId,"document.querySelector('[name=theme][value=light]').click()");
+   assert.equal(await wait(()=>run(guideId,"document.documentElement.dataset.theme==='light'"),70),true);
+   await send('Page.reload',{},guideId);
+   assert.equal(await wait(()=>run(guideId,
+     "document.documentElement.dataset.theme==='light' && document.querySelector('[name=theme][value=light]')?.checked"),70),true);
+
+   const player=(await send('Target.createTarget',{url:'about:blank'})).targetId;
+   const playerId=(await send('Target.attachToTarget',{targetId:player,flatten:true})).sessionId;
+   await send('Emulation.setDeviceMetricsOverride',{width:684,height:385,deviceScaleFactor:2,mobile:false},playerId);
+   await send('Page.enable',{},playerId);
+   await send('Page.addScriptToEvaluateOnNewDocument',{source:
+     "window.chrome=window.chrome||{};window.chrome.webview={sent:[],postMessage(m){this.sent.push(m)},addEventListener(_,fn){window.viewReceive=packet=>fn({data:packet})}};"},playerId);
+   await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/player.html'},playerId);
+   assert.equal(await wait(()=>run(playerId,'typeof window.viewReceive==="function"'),70),true);
+   const v=(expression)=>run(playerId,expression);
+   await v("document.querySelector('video').src='/fixture.webm'; document.querySelector('video').play().catch(()=>{}); true");
+   assert.equal(await wait(()=>v('document.querySelector("video")?.readyState>=2'),70),true);
+   await v("document.querySelector('video').pause();window.viewReceive({kind:'state',paused:false,muted:false,volume:.65,currentTime:86,duration:258,seekEnd:258});window.viewReceive({kind:'captions',available:true});true");
+   assert.equal(await v("getComputedStyle(document.querySelector('.controls')).opacity"),'0');
+   await v("document.querySelector('#viewer').dispatchEvent(new PointerEvent('pointerenter'));true");
+   assert.equal(await wait(async()=>await v("getComputedStyle(document.querySelector('.controls')).opacity")==='1'),true);
+   assert.deepEqual(await v("[...document.querySelectorAll('.top-actions button')].map(e=>e.id)"),['pin','return','close']);
+   assert.deepEqual(await v("[...document.querySelectorAll('.row button')].map(e=>e.id)"),['back','play','next','mute','cc']);
+   assert.equal(await v("document.querySelector('video').getBoundingClientRect().width"),684);
+   const record=async theme=>{
+     await v("window.viewReceive({kind:'appearance',theme:"+JSON.stringify(theme)+"});true");
+     assert.equal(await v("document.documentElement.dataset.theme"),theme);
+     assert.equal(await v("getComputedStyle(document.querySelector('video')).filter"),'none');
+     const color=await v("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()");
+     assert.equal(color,theme==='light'?'#8054cc':'#c6adff');
+     const data=(await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false},playerId)).data;
+     fs.writeFileSync(path.join(proof,'View-'+theme+'.png'),Buffer.from(data,'base64'));
+   };
+   await record('dark'); await record('light');
+   await v("document.querySelector('#pin').click();document.querySelector('#return').click();document.querySelector('#close').click();true");
+   assert.deepEqual(await v("chrome.webview.sent.slice(-3).map(e=>e.kind)"),['pin','return','close']);
+   console.log('Real extension settings persisted on reload; both rendered WebView control themes, hover, unchanged video, and separate pin/return/close actions passed.');
+ }
+
 })().catch(e=>{console.error(e.stack);process.exitCode=1;}).finally(async()=>{
  if(registered){try{reg(['delete',key,'/f']);}catch{}}
  server.closeAllConnections();server.close();

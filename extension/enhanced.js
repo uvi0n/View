@@ -1,6 +1,6 @@
 'use strict';
 
-globalThis.ViewOpenEnhanced = async function (video) {
+globalThis.ViewOpenEnhanced = async function (video, theme='dark') {
   const request = window.documentPictureInPicture;
   if (!request || video.ownerDocument !== document || video.mediaKeys || !video.videoWidth ||
       typeof video.captureStream !== 'function') return false;
@@ -25,27 +25,29 @@ globalThis.ViewOpenEnhanced = async function (video) {
   const doc = win.document;
   try {
     doc.documentElement.lang = 'ru';
+    doc.documentElement.dataset.theme=theme==='light'?'light':'dark';
     doc.title = 'View';
     const style = doc.createElement('style');
     style.textContent = [
-      ':root{color-scheme:dark;font:13px system-ui,sans-serif;background:#10131a;color:#fff}',
+      ':root{color-scheme:dark;font:13px system-ui,sans-serif;background:#000;color:#fff;--accent:#c6adff;--hover:#fff2;--wash:linear-gradient(transparent,#101015ed 37%,#101015fa);--ctrl:#f7f5ff}',
+      ':root[data-theme=light]{--accent:#8054cc;--hover:#2a214023;--wash:linear-gradient(transparent,#f8f6f9ee 37%,#faf8fcfa);--ctrl:#201b2b}',
       '*{box-sizing:border-box}body{margin:0;height:100dvh;position:relative;overflow:hidden}',
       '#view-picture{position:absolute;inset:0;min-height:0;background:#000;display:grid;place-items:center;cursor:pointer}',
       '#view-image{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}',
       '#view-captions{position:absolute;bottom:5%;left:4%;right:4%;text-align:center;pointer-events:none;white-space:pre-line;font-size:clamp(14px,4.4vw,27px);font-weight:550;line-height:1.55;text-shadow:0 2px 3px #000}',
       '#view-captions span{display:inline;padding:1px 5px;background:#000d;border-radius:4px;box-decoration-break:clone}',
-      '#view-controls{position:absolute;inset:auto 0 0;padding:16px 9px 5px;display:grid;gap:1px;background:linear-gradient(transparent,rgba(0,0,0,.75) 45%,rgba(0,0,0,.91));opacity:0;pointer-events:none;transition:opacity 130ms ease}',
+      '#view-controls{position:absolute;inset:auto 0 0;padding:16px 9px 5px;display:grid;gap:1px;background:var(--wash);color:var(--ctrl);opacity:0;pointer-events:none;transition:opacity 130ms ease}',
       'body[data-view-pointer] #view-controls,body[data-view-keys] #view-controls:focus-within{opacity:1;pointer-events:auto}',
       'body[data-view-pointer] #view-captions,body[data-view-keys]:has(#view-controls:focus-within) #view-captions{bottom:min(73px,35%)}',
       '@media(prefers-reduced-motion:reduce){#view-controls{transition:none}}',
       '#view-buttons{display:flex;align-items:center;gap:4px;min-width:0}',
-      'button{min-height:38px;min-width:34px;border:0;border-radius:8px;color:#fff;background:transparent;font:600 13px system-ui;cursor:pointer}',
-      'button:hover,button[aria-pressed=true]{background:#293754}button:focus-visible,input:focus-visible,#view-picture:focus-visible{outline:2px solid #8aafff;outline-offset:-2px}',
+      'button{min-height:38px;min-width:34px;border:0;border-radius:8px;color:inherit;background:transparent;font:600 13px system-ui;cursor:pointer}',
+      'button:hover,button[aria-pressed=true]{background:var(--hover)}button:focus-visible,input:focus-visible,#view-picture:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}',
       'button:disabled,input:disabled{opacity:.42;cursor:default}',
       '#view-volume{width:clamp(32px,20vw,110px);min-width:0;flex-shrink:1}#view-seek{width:100%}',
-      'input[type=range]{margin:0;accent-color:#83aaff;cursor:pointer;min-height:17px}',
+      'input[type=range]{margin:0;accent-color:var(--accent);cursor:pointer;min-height:17px}',
       '#view-sound-group{display:flex;align-items:center;margin-left:auto;min-width:0}',
-      '#view-cc{font-size:12px}#view-time{white-space:nowrap;color:#c0c8d8;font-variant-numeric:tabular-nums}',
+      '#view-cc{font-size:12px}#view-time{white-space:nowrap;color:var(--ctrl);font-variant-numeric:tabular-nums}',
       '@media(max-width:365px){#view-time{display:none}}@media(max-width:251px){#view-buttons{gap:0}button{min-width:30px}#view-controls{padding-inline:3px}}'
     ].join('\n');
     doc.head.append(style);

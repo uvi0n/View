@@ -1,6 +1,6 @@
 'use strict';
 
-async function toggleVideo(allowDesktop = false) {
+async function toggleVideo(allowDesktop = false, theme = 'dark') {
   const documents = [document];
   const containers = [document];
   let best;
@@ -66,7 +66,7 @@ async function toggleVideo(allowDesktop = false) {
     if (!best) return unavailable ? 'blocked' : 'missing';
     const triedDesktop=allowDesktop && globalThis.ViewOpenDesktop && best.video.ownerDocument===document;
     if(triedDesktop && await globalThis.ViewOpenDesktop(best.video))return 'desktop';
-    if (globalThis.ViewOpenEnhanced && await globalThis.ViewOpenEnhanced(best.video)) return triedDesktop ? 'desktop-fallback' : 'enhanced';
+    if (globalThis.ViewOpenEnhanced && await globalThis.ViewOpenEnhanced(best.video, theme)) return triedDesktop ? 'desktop-fallback' : 'enhanced';
     await best.video.requestPictureInPicture();
     return triedDesktop ? 'desktop-fallback' : 'opened';
   } catch (error) {
@@ -84,6 +84,12 @@ const errors = {
 
 
 const desktopLaunch=new Map();
+const themeKey='view.appearance.v1';
+// Preferences belong to trusted extension pages, not injected content scripts.
+void chrome.storage?.local?.setAccessLevel?.({accessLevel:'TRUSTED_CONTEXTS'}).catch(()=>{});
+function sendAppearance(host,value){
+  try{host.postMessage({kind:'appearance',theme:value==='light'?'light':'dark'});}catch{}
+}
 const toHost=new Set(['offer','candidate','state','captions','close','preview']);
 const fromHost=new Set(['answer','candidate','control','displaying','closed','hostReady','previewReady']);
 chrome.runtime?.onConnect?.addListener(page=>{
@@ -98,7 +104,21 @@ chrome.runtime?.onConnect?.addListener(page=>{
   let host;
   try {host=chrome.runtime.connectNative('io.uvi0n.view');}
   catch {page.disconnect();return;}
+  let themeChanged=false;
+  const onAppearance=(changes,scope)=>{
+    if(scope==='local'&&Object.prototype.hasOwnProperty.call(changes,themeKey)){
+      themeChanged=true;
+      sendAppearance(host,changes[themeKey].newValue);
+    }
+  };
+  chrome.storage?.onChanged?.addListener(onAppearance);
+  if(chrome.storage?.local){
+    void chrome.storage.local.get(themeKey).then(pref=>{
+      if(!themeChanged)sendAppearance(host,pref[themeKey]);
+    }).catch(()=>{});
+  }
   function end() {
+    chrome.storage?.onChanged?.removeListener(onAppearance);
     try {host.disconnect();} catch {}
     try {page.disconnect();} catch {}
   }
@@ -136,13 +156,15 @@ chrome.action.onClicked.addListener(async tab => {
   try {
     let windows=false;
     try{windows=(await chrome.runtime.getPlatformInfo()).os==='win'&&typeof chrome.runtime.connectNative==='function';}catch{}
+    let theme='dark';
+    try{if((await chrome.storage?.local?.get(themeKey))?.[themeKey]==='light')theme='light';}catch{}
     const gate={used:false};
     if(windows)desktopLaunch.set(tabId,gate);
     try{
       const files=['captions.js','enhanced.js'];
       if(windows)files.push('desktop.js');
       await chrome.scripting.executeScript({target:{tabId}, files});
-      const [main]=await chrome.scripting.executeScript({target:{tabId},func:toggleVideo,args:[windows]});
+      const [main]=await chrome.scripting.executeScript({target:{tabId},func:toggleVideo,args:[windows,theme]});
       outcome=main&&main.result;
     }finally{
       if(desktopLaunch.get(tabId)===gate)desktopLaunch.delete(tabId);

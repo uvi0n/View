@@ -28,7 +28,7 @@ try{
 }finally{$z.Dispose()}
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $flags=@('/nologo','/utf8output','/optimize+','/warn:4','/platform:x64','/target:winexe',"/out:$OutputPath\ViewDesktop.exe",
-  "/win32manifest:$PSScriptRoot\ViewDesktop.manifest")
+  "/win32manifest:$PSScriptRoot\ViewDesktop.manifest","/win32icon:$PSScriptRoot\View.ico")
 $refs=@('System.dll','System.Core.dll','System.Windows.Forms.dll','System.Drawing.dll','System.Web.Extensions.dll',
   (Join-Path $OutputPath 'Microsoft.Web.WebView2.Core.dll'),(Join-Path $OutputPath 'Microsoft.Web.WebView2.WinForms.dll'))
 & $csc @flags ($refs | ForEach-Object { "/reference:$_" }) (Join-Path $PSScriptRoot 'Program.cs')
