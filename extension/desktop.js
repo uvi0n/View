@@ -107,6 +107,9 @@
       stopPreview();
       observer?.disconnect();
       life.abort();
+      // The original element is also the playback clock (including seeks from
+      // View). Restore only visibility; assigning currentTime would stall or
+      // jump in live streams and requires a fresh decode.
       if(hidden && style.getPropertyValue('opacity')==='0' && style.getPropertyPriority('opacity')==='important'){
         if(opacity)style.setProperty('opacity',opacity,priority);
         else style.removeProperty('opacity');

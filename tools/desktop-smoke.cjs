@@ -105,8 +105,13 @@ function reg(args){return execFileSync('reg.exe',args,{windowsHide:true,stdio:'p
  const t=await ev('document.querySelector("video").currentTime');
  await new Promise(r=>setTimeout(r,350));
  assert.ok((await ev('document.querySelector("video").currentTime'))>t,'Original playback stalled after hiding the duplicate');
+ // Check that restoration does not seek, load again, or resume a paused source.
+ const before=await ev('(()=>{const v=document.querySelector("video");v.pause();window.returnSeeks=0;v.addEventListener("seeking",()=>window.returnSeeks++);return v.currentTime})()');
  await ev('document.querySelector("#stop").click()',true);
  assert.equal(await wait(()=>ev('getComputedStyle(document.querySelector("video")).opacity==="0.91"')),true);
+ assert.equal(await ev('document.querySelector("video").currentTime'),before);
+ assert.equal(await ev('document.querySelector("video").paused'),true);
+ assert.equal(await ev('window.returnSeeks'),0);
  console.log('Native first decoded frame received; source video hid, playback advanced, and original opacity restored on close.');
 })().catch(e=>{console.error(e.stack);process.exitCode=1;}).finally(async()=>{
  if(registered){try{reg(['delete',key,'/f']);}catch{}}

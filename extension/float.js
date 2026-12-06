@@ -114,6 +114,12 @@ chrome.runtime?.onConnect?.addListener(page=>{
              Object.keys(packet).length!==4)return;
         }else if(JSON.stringify(packet).length>70000){end();return;}
         receiver.postMessage(packet);
+        if(sender===host && packet.kind==='closed' && packet.returnToTab===true &&
+           page.sender?.tab?.id===id){
+          // The originating tab is bound to this native connection. Never use a
+          // supplied tab ID or open a replacement tab. Media stays on its element.
+          void chrome.tabs.update(id,{active:true}).catch(()=>{});
+        }
       }catch{end();}
     });
   }

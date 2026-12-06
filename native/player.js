@@ -73,12 +73,16 @@
     if(key!==lastFit){lastFit=key;send('fit',{width,height});}
   }
   function firstFrame() {
-    if(delivered || video.readyState<2 || !video.videoWidth)return;
-    delivered=true;
-    fit();
-    const {videoWidth:width, videoHeight:height}=video;
-    const validSize=[width,height].every(x=>Number.isInteger(x)&&x>0&&x<=16384);
-    send('displaying',validSize?{width,height}:undefined);
+    // rVFC announces a frame submitted to the compositor, not a fully painted
+    // WebView. Keep the native preview up through an intervening render pass.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if(delivered || !video.srcObject || video.readyState<2 || !video.videoWidth)return;
+      delivered=true;
+      fit();
+      const {videoWidth:width, videoHeight:height}=video;
+      const validSize=[width,height].every(x=>Number.isInteger(x)&&x>0&&x<=8192);
+      send('displaying',validSize?{width,height}:undefined);
+    }));
   }
   const add=async candidate=>{
     if(!pc || !candidate || typeof candidate.candidate!=='string' || candidate.candidate.length>2048)return;
@@ -175,7 +179,7 @@
   by('mute').addEventListener('click',()=>control('mute'));
   by('cc').addEventListener('click',()=>control('cc'));
   by('pin').addEventListener('click',()=>send('pin'));
-  by('close').addEventListener('click',()=>send('close'));
+  by('close').addEventListener('click',()=>send('return'));
   for(const handle of viewer.querySelectorAll('.resize'))handle.addEventListener('pointerdown',e=>{
     if(e.button===0){e.preventDefault();send('resize',{edge:handle.dataset.edge});}
   });
@@ -197,7 +201,7 @@
     if(e.key==='Tab')document.body.dataset.keys='';
     if(e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||e.repeat)return;
     const key=e.key.toLowerCase();
-    if(key==='escape'){e.preventDefault();send('close');return;}
+    if(key==='escape'){e.preventDefault();send('return');return;}
     if(key==='p'){e.preventDefault();send('pin');return;}
     if(e.target?.matches('input'))return;
     if(key==='k')control('toggle');

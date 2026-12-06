@@ -63,4 +63,25 @@ vm.runInNewContext(script,{chrome});
   await handler({id:1}); assert.equal(actual,'closed');
   restricted=true; await handler({id:1}); assert.equal(badge,'!');
   console.log('View manifest, four PNG sizes, action, open/close, ranking, access limits, same-origin frame and error paths: passed');
+
+  // An explicit native close restores only the port's originating tab.
+  // Startup/transport errors close without changing the selected tab.
+  function event(){ const handlers=[]; return {addListener:fn=>handlers.push(fn),emit:x=>handlers.forEach(fn=>fn(x))}; }
+  function port(){ return {onMessage:event(),onDisconnect:event(),postMessage(){},disconnect(){}}; }
+  const host=port(), connected=event(), activations=[];
+  const nativeChrome={
+    runtime:{id:'view-test',onConnect:connected,connectNative:()=>host},
+    tabs:{update:async(id,options)=>activations.push([id,options.active])},
+    action:{...chrome.action,onClicked:event()}
+  };
+  vm.runInNewContext(script+'\ndesktopLaunch.set(42,{used:false});',{chrome:nativeChrome});
+  const page=Object.assign(port(),{name:'view-desktop-v1',sender:{tab:{id:42},frameId:0,id:'view-test'}});
+  connected.emit(page);
+  host.onMessage.emit({kind:'closed'});
+  page.onMessage.emit({kind:'closed',returnToTab:true,tabId:99});
+  assert.deepEqual(activations,[]);
+  host.onMessage.emit({kind:'closed',returnToTab:true,tabId:99});
+  assert.deepEqual(activations,[[42,true]]);
+  console.log('Only explicit native return selects its originating tab: passed');
+
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -180,7 +180,7 @@ internal static class Protocol
                 default: return false;
             }
         }
-        return kind=="ready" || kind=="displaying" || kind=="pin" || kind=="drag" || kind=="fit" || kind=="resize";
+        return kind=="ready" || kind=="return" || kind=="displaying" || kind=="pin" || kind=="drag" || kind=="fit" || kind=="resize";
     }
 }
 
@@ -234,7 +234,7 @@ internal sealed class ViewWindow : Form
     private readonly WebView2 web = new WebView2();
     private readonly PictureBox preview = new PictureBox { Dock=DockStyle.Fill, BackColor=Color.Black, SizeMode=PictureBoxSizeMode.Zoom, Visible=false };
     private Point? previewDragStart;
-    private bool revealed,previewAcked;
+    private bool revealed,previewAcked,returnToTab;
     private readonly NativeWire wire;
     private readonly IntPtr opener;
     private readonly System.Windows.Forms.Timer startup = new System.Windows.Forms.Timer {Interval=22000};
@@ -250,7 +250,6 @@ internal sealed class ViewWindow : Form
         Size=new Size(520,292); KeyPreview=true;
         web.Dock=DockStyle.Fill; web.DefaultBackgroundColor=Color.Black; Controls.Add(web);
         Controls.Add(preview);
-        preview.Paint+=(s,e)=>{if(!quietTest)AcknowledgePreview();};
         preview.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left)previewDragStart=e.Location;};
         preview.MouseUp+=(s,e)=>{previewDragStart=null;};
         preview.MouseMove+=(s,e)=>{
@@ -260,7 +259,7 @@ internal sealed class ViewWindow : Form
             previewDragStart=null; BeginMove(2);
         };
         startup.Tick+=(s,e)=>Close();
-        KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){e.Handled=true;Close();}};
+        KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape){e.Handled=true;ReturnToTab();}};
     }
     protected override bool ShowWithoutActivation {get{return !revealed || quietTest;}}
     protected override CreateParams CreateParams {
@@ -345,8 +344,9 @@ internal sealed class ViewWindow : Form
         if(old!=null)old.Dispose();
         preview.Visible=true;
         preview.BringToFront();
+        if(!quietTest) preview.Update(); // Paint the bitmap before exposing the window.
         RevealOnce();
-        if(quietTest) AcknowledgePreview();
+        AcknowledgePreview();
     }
     private void AcknowledgePreview()
     {
@@ -391,12 +391,15 @@ internal sealed class ViewWindow : Form
                 return;
             case "fit":
                 Fit(Protocol.Dim(data,"width"),Protocol.Dim(data,"height"));return;
+            case "return":
+                ReturnToTab();return;
             case "close":
                 Close();return;
             default:
                 wire.Send(json);return;
         }
     }
+    private void ReturnToTab() { returnToTab=revealed; Close(); }
     private void RevealOnce()
     {
         if(revealed)return;
@@ -441,6 +444,7 @@ internal sealed class ViewWindow : Form
     }
     protected override void WndProc(ref Message m)
     {
+        if(m.Msg==0x112 && (m.WParam.ToInt64()&0xfff0)==0xf060) { ReturnToTab(); return; } // Alt+F4
         if(m.Msg==0x83){m.Result=IntPtr.Zero;return;} // the full window is client/video; no native title or strip.
         if(m.Msg==0x214 && m.LParam!=IntPtr.Zero) {
             var rc=(Win.Rect)Marshal.PtrToStructure(m.LParam,typeof(Win.Rect));
@@ -472,7 +476,7 @@ internal sealed class ViewWindow : Form
     {
         startup.Dispose();
         ClearPreview();
-        if(!sentClosed){sentClosed=true;wire.Send("{\"kind\":\"closed\"}");}
+        if(!sentClosed){sentClosed=true;wire.Send(returnToTab?"{\"kind\":\"closed\",\"returnToTab\":true}":"{\"kind\":\"closed\"}");}
         base.OnFormClosed(e);
     }
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "View",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Открывает видео с текущей вкладки в плавающем окне поверх приложений.",
   "permissions": [
     "activeTab",
