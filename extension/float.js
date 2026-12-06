@@ -1,6 +1,6 @@
 'use strict';
 
-async function toggleVideo() {
+async function toggleVideo(allowDesktop = false) {
   const documents = [document];
   const containers = [document];
   let best;
@@ -10,6 +10,7 @@ async function toggleVideo() {
   // Stay within the active origin. Find visible videos, including open shadow
   // roots and same-origin embeds. No page state is saved or transmitted.
   try {
+    if (globalThis.ViewCloseDesktop?.()) return 'closed';
     if (globalThis.ViewOpenEnhanced && window.documentPictureInPicture?.window) {
       window.documentPictureInPicture.window.close();
       return 'closed';
@@ -63,29 +64,83 @@ async function toggleVideo() {
       return 'closed';
     }
     if (!best) return unavailable ? 'blocked' : 'missing';
-    if (globalThis.ViewOpenEnhanced && await globalThis.ViewOpenEnhanced(best.video)) return 'enhanced';
+    const triedDesktop=allowDesktop && globalThis.ViewOpenDesktop && best.video.ownerDocument===document;
+    if(triedDesktop && await globalThis.ViewOpenDesktop(best.video))return 'desktop';
+    if (globalThis.ViewOpenEnhanced && await globalThis.ViewOpenEnhanced(best.video)) return triedDesktop ? 'desktop-fallback' : 'enhanced';
     await best.video.requestPictureInPicture();
-    return 'opened';
+    return triedDesktop ? 'desktop-fallback' : 'opened';
   } catch (error) {
     return error && error.name === 'NotAllowedError' ? 'gesture' : 'blocked';
   }
 }
 
 const errors = {
+  'desktop-fallback': ['~', 'View · Windows-компонент недоступен. Открыл обычное окно браузера.'],
   missing: ['?', 'View · не вижу видео. Запусти ролик и попробуй снова. Для встроенного плеера открой его на сайте-источнике.'],
   blocked: ['!', 'View · плеер или браузер не разрешает режим «картинка в картинке».'],
   gesture: ['!', 'View · нажми значок расширения в браузере или попробуй штатную кнопку «Картинка в картинке».'],
   page: ['!', 'View · открой обычную веб-страницу с видео.']
 };
 
+
+const desktopLaunch=new Map();
+const toHost=new Set(['offer','candidate','state','captions','close','preview']);
+const fromHost=new Set(['answer','candidate','control','displaying','closed','hostReady','previewReady']);
+chrome.runtime?.onConnect?.addListener(page=>{
+  const id=page.sender?.tab?.id;
+  if(page.name!=='view-desktop-v1')return;
+  const launch=desktopLaunch.get(id);
+  if(!launch||launch.used||page.sender.frameId!==0||page.sender.id!==chrome.runtime.id){
+    page.disconnect();
+    return;
+  }
+  launch.used=true;
+  let host;
+  try {host=chrome.runtime.connectNative('io.uvi0n.view');}
+  catch {page.disconnect();return;}
+  function end() {
+    try {host.disconnect();} catch {}
+    try {page.disconnect();} catch {}
+  }
+  function forward(sender, receiver, allowed) {
+    sender.onMessage.addListener(packet=>{
+      if(!packet||typeof packet!=='object'||!allowed.has(packet.kind))return;
+      try{
+        if(packet.kind==='preview'){
+          if(typeof packet.jpeg!=='string'||packet.jpeg.length<12||packet.jpeg.length>120000||
+             packet.jpeg.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(packet.jpeg)||
+             !Number.isInteger(packet.width)||!Number.isInteger(packet.height)||
+             packet.width<1||packet.height<1||packet.width>16384||packet.height>16384||
+             Object.keys(packet).length!==4)return;
+        }else if(JSON.stringify(packet).length>70000){end();return;}
+        receiver.postMessage(packet);
+      }catch{end();}
+    });
+  }
+  forward(page,host,toHost);
+  forward(host,page,fromHost);
+  page.onDisconnect.addListener(end);
+  host.onDisconnect.addListener(()=>{void chrome.runtime.lastError;end();});
+});
+
 chrome.action.onClicked.addListener(async tab => {
   const tabId = tab.id;
   if (!Number.isInteger(tabId)) return;
   let outcome;
   try {
-    await chrome.scripting.executeScript({target:{tabId}, files:['captions.js','enhanced.js']});
-    const [main] = await chrome.scripting.executeScript({target:{tabId}, func:toggleVideo});
-    outcome = main && main.result;
+    let windows=false;
+    try{windows=(await chrome.runtime.getPlatformInfo()).os==='win'&&typeof chrome.runtime.connectNative==='function';}catch{}
+    const gate={used:false};
+    if(windows)desktopLaunch.set(tabId,gate);
+    try{
+      const files=['captions.js','enhanced.js'];
+      if(windows)files.push('desktop.js');
+      await chrome.scripting.executeScript({target:{tabId}, files});
+      const [main]=await chrome.scripting.executeScript({target:{tabId},func:toggleVideo,args:[windows]});
+      outcome=main&&main.result;
+    }finally{
+      if(desktopLaunch.get(tabId)===gate)desktopLaunch.delete(tabId);
+    }
   } catch {
     outcome = 'page';
   }

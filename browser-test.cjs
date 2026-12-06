@@ -87,7 +87,9 @@ proc.stdio[3].on('error',()=>{});
       const opened=await ev('toggleVideo()',true);
       assert.equal(opened,'enhanced');
       const capture=await ev('(async()=>{let w=window.documentPictureInPicture.window,d=w.document;const v=d.querySelector("#view-image");for(let i=0;i<80&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,25));return {width:v.videoWidth,muted:v.muted,audio:v.srcObject.getAudioTracks().length,caption:d.querySelector("#view-captions").textContent,videoConnected:document.querySelector("video").isConnected};})()');
-      assert.ok(capture.width>0);assert.equal(capture.muted,true);assert.equal(capture.audio,0);assert.equal(capture.caption,'Captions test');assert.equal(capture.videoConnected,true);
+      assert.ok(capture.width>0);assert.equal(capture.muted,true);assert.equal(capture.audio,0);assert.equal(capture.caption,'');assert.equal(capture.videoConnected,true);
+      const captions=await ev('(async()=>{const d=window.documentPictureInPicture.window.document;const c=d.querySelector("#view-cc");const box=d.querySelector("#view-captions");const from=document.querySelector("video").textTracks[0];const before={on:c.getAttribute("aria-pressed"),hidden:box.hidden,source:from.mode};c.click();await new Promise(r=>setTimeout(r,60));const after={text:box.textContent,hidden:box.hidden,source:from.mode};c.click();return {before,after,closed:box.hidden};})()');
+      assert.deepEqual(captions,{before:{on:'false',hidden:true,source:'showing'},after:{text:'Captions test',hidden:false,source:'showing'},closed:true});
       assert.equal(await ev('window.documentPictureInPicture.window.document.querySelector("#view-picture").click();document.querySelector("video").paused'),true);
       const controls=await ev('(async()=>{const v=document.querySelector("video"),w=window.documentPictureInPicture.window,d=w.document;v.currentTime=12;await new Promise(r=>v.addEventListener("seeked",r,{once:true}));d.querySelector("#view-forward").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const seek=v.currentTime;d.querySelector("#view-back").click();await new Promise(r=>v.addEventListener("seeked",r,{once:true}));const back=v.currentTime;const volume=d.querySelector("#view-volume");volume.value=42;volume.dispatchEvent(new Event("input"));const mute=d.querySelector("#view-mute");mute.click();return {seek,back,volume:v.volume,muted:v.muted};})()');
       assert.deepEqual(controls,{seek:22,back:12,volume:0.42,muted:true});
@@ -150,7 +152,7 @@ proc.stdio[3].on('error',()=>{});
   console.log('Shortcut guide: native browser command, Mac modifier, fallback, conflict and custom shortcut passed');
 
   const version=await send('Runtime.evaluate',{expression:'document.getElementById("installed-version").textContent',returnByValue:true},g.sessionId);
-  assert.equal(version.result.value,'0.1.6');
+  assert.equal(version.result.value,'0.2.2');
   if (process.env.VIEW_TEST_LIVE === '1') {
     const live=await send('Runtime.evaluate',{expression:`(async()=> {
       const button = document.querySelector('#update-check');

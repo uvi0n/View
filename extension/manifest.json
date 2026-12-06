@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "View",
-  "version": "0.1.6",
+  "version": "0.2.2",
   "description": "Открывает видео с текущей вкладки в плавающем окне поверх приложений.",
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "nativeMessaging"
   ],
   "options_ui": { "page": "guide.html", "open_in_tab": true },
   "background": {

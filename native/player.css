@@ -1,0 +1,52 @@
+:root { color-scheme: dark; font: 13px system-ui, sans-serif; background: #000; color: #fff; }
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.viewer { position: absolute; inset: 0; isolation: isolate; overflow: hidden; background: #000; user-select: none; }
+video, .surface { position: absolute; inset: 0; width: 100%; height: 100%; }
+video { object-fit: contain; pointer-events: none; }
+.surface { padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; }
+.surface:focus-visible { outline: 2px solid #fff9; outline-offset: -3px; }
+.caption-area { position: absolute; inset: auto 5% min(8%, 35px); z-index: 1; pointer-events: none; text-align: center; white-space: pre-line; overflow-wrap: anywhere; font-size: clamp(13px, 4.5vw, 29px); font-weight: 580; line-height: 1.47; text-shadow: 0 1px 3px #000; }
+.caption-area span { padding: 1px 5px 2px; border-radius: 4px; background: #000c; box-decoration-break: clone; }
+.controls { z-index: 2; opacity: 0; pointer-events: none; transition: opacity .13s ease-out; }
+.viewer[data-pointer] .controls, body[data-keys] .viewer:focus-within .controls { opacity: 1; }
+.viewer[data-pointer] .controls :is(button,input), body[data-keys] .viewer:focus-within .controls :is(button,input) { pointer-events: auto; }
+.viewer[data-pointer] .caption-area, body[data-keys] .viewer:focus-within .caption-area { bottom: min(64px, 37%); }
+.controls { position: absolute; inset: auto 0 0; padding: 21px 9px max(5px, env(safe-area-inset-bottom)); display: grid; gap: 1px; background: linear-gradient(transparent, #000a 42%, #000e); }
+.row { display: flex; align-items: center; min-width: 0; gap: 2px; }
+.icon { position: relative; flex: 0 0 auto; display: grid; place-items: center; padding: 0; border: none; border-radius: 7px; color: white; background: transparent; cursor: pointer; touch-action: none; }
+.icon { width: 35px; height: 33px; }
+.icon:hover { background: #fff3; }
+.icon[aria-pressed=true] { color: #b6d2ff; }
+.icon.close:hover { background: #a32637; }
+.icon:disabled { opacity: .46; cursor: default; }
+.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.cc svg { width: 16px; height: 16px; }
+.seekstep svg { width: 23px; height: 23px; }
+.seekstep span { position: absolute; inset: auto 0 10px; text-align: center; font: 600 8px/1 system-ui; pointer-events: none; }
+.time { overflow: hidden; margin-left: 4px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; color: #f0f3ff; font-size: 11px; }
+.spacer { flex: 1 1 auto; min-width: 0; }
+.sound { display: flex; align-items: center; min-width: 0; }
+input[type=range] { height: 15px; margin: 0; appearance: none; min-width: 0; background: transparent; cursor: pointer; --pct: 0%; --track-color: #b8d5ff; }
+input[type=range]:disabled { cursor: default; opacity: .45; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 99px; background: linear-gradient(to right, var(--track-color) var(--pct), #fffa var(--pct)); }
+input[type=range]::-webkit-slider-thumb { width: 10px; height: 10px; margin-top: -3.5px; appearance: none; background: white; border-radius: 50%; }
+.volume { width: clamp(24px, 14vw, 95px); }
+.timeline { width: 100%; }
+button:focus-visible, input:focus-visible { outline: 2px solid #bad6ff; outline-offset: -2px; }
+@media (max-width: 440px) { .time { display: none; } }
+@media (max-width: 300px) { .icon { width: 29px; height: 30px; } .controls { padding-inline: 5px; } .row { gap: 0; } }
+@media (max-width: 233px) { .icon { width: 25px; } .volume { width: 25px; } }
+.resize { position: absolute; z-index: 3; touch-action: none; }
+.resize-left, .resize-right { top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+.resize-left { left: 0; }.resize-right { right: 0; }
+.resize-top, .resize-bottom { left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+.resize-top { top: 0; }.resize-bottom { bottom: 0; }
+.resize-top-left, .resize-top-right, .resize-bottom-left, .resize-bottom-right { width: 8px; height: 8px; }
+.resize-top-left { top: 0; left: 0; cursor: nwse-resize; }
+.resize-bottom-right { bottom: 0; right: 0; cursor: nwse-resize; }
+.resize-top-right { top: 0; right: 0; cursor: nesw-resize; }
+.resize-bottom-left { bottom: 0; left: 0; cursor: nesw-resize; }
+@media (prefers-reduced-motion: reduce) { .controls { transition: none; } }

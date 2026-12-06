@@ -11,7 +11,9 @@ globalThis.ViewCaptions = function ViewCaptions({video, output, signal, player, 
   let attached = new Set();
   let selectedTrack;
   let sourceBox;
-  let captionsOn = true;
+  let captionsOn = false;
+  let temporarilyEnabledButton;
+  let observeCaptions = false;
   let queued = false;
   let stopped = false;
   let lastText = '';
@@ -93,7 +95,7 @@ globalThis.ViewCaptions = function ViewCaptions({video, output, signal, player, 
     queueMicrotask(() => { queued = false; if (!stopped) refresh(); });
   }
   function wireTracks() {
-    const tracks = new Set(Array.from(list || []).filter(isCaptionTrack));
+    const tracks = new Set(captionsOn ? Array.from(list || []).filter(isCaptionTrack) : []);
     for (const track of attached) {
       if (!tracks.has(track)) track.removeEventListener('cuechange', schedule);
     }
@@ -120,44 +122,68 @@ globalThis.ViewCaptions = function ViewCaptions({video, output, signal, player, 
       }
     }
   });
+  function setWatching(enabled) {
+    if (observeCaptions !== enabled) {
+      observeCaptions = enabled;
+      if (enabled && player) observer.observe(player, {
+        subtree: true, childList: true, characterData: true,
+        attributes: true, attributeFilter: ['aria-pressed', 'aria-hidden', 'aria-disabled', 'disabled']
+      });
+      else observer?.disconnect();
+    }
+    sourceBox = enabled ? player?.querySelector(sourceBoxSelector) : undefined;
+    wireTracks();
+  }
+  function releaseTemporaryTrack() {
+    const button = temporarilyEnabledButton;
+    temporarilyEnabledButton = undefined;
+    if (button && button === captionButton() && button.getAttribute('aria-pressed') === 'true') button.click();
+    if (selectedTrack?.mode === 'hidden') selectedTrack.mode = 'disabled';
+    selectedTrack = undefined;
+  }
+  function keepSourceChoice(event) {
+    if (!event.isTrusted || !temporarilyEnabledButton) return;
+    if ((event.type === 'keydown' && !event.altKey && !event.ctrlKey && !event.metaKey && event.key?.toLowerCase() === 'c') ||
+        (event.type === 'click' && event.target?.closest?.('.ytp-subtitles-button, .ytp-settings-button, .ytp-panel-menu'))) {
+      // The user explicitly changed the source player. It is no longer ours to restore.
+      temporarilyEnabledButton = undefined;
+    }
+  }
   function toggle() {
     if (stopped) return false;
-    const button = captionButton();
-    const availableTrack = Array.from(list || []).find(isCaptionTrack);
-    if (captionsOn && (button?.getAttribute('aria-pressed') === 'true' || (!button && (activeTrack() || !availableTrack)))) {
-      captionsOn = false;
-    } else {
-      captionsOn = true;
+    captionsOn = !captionsOn;
+    if (captionsOn) {
+      const button = captionButton();
+      const availableTrack = Array.from(list || []).find(isCaptionTrack);
       if (button?.getAttribute('aria-pressed') === 'false') {
-        // Explicit click only; never choose language or change page settings on init or close.
+        // Never change page settings on initial open. A click inside View may
+        // temporarily select the source player's current subtitle language.
+        temporarilyEnabledButton = button;
         button.click();
       } else if (!activeTrack() && availableTrack?.mode === 'disabled') {
         availableTrack.mode = 'hidden';
         selectedTrack = availableTrack;
       }
-    }
+    } else releaseTemporaryTrack();
+    setWatching(captionsOn);
     refresh();
     return captionsOn;
   }
   function dispose() {
     stopped = true;
-    observer?.disconnect();
-    for (const track of attached) track.removeEventListener('cuechange', schedule);
-    attached.clear();
-    if (selectedTrack?.mode === 'hidden') selectedTrack.mode = 'disabled';
+    captionsOn = false;
+    setWatching(false);
+    releaseTemporaryTrack();
     render('');
   }
   // With the abort scope the helper survives no longer than its PiP window.
   if (!signal?.aborted) {
-    sourceBox = player?.querySelector(sourceBoxSelector);
-    observer?.observe(player, {
-      subtree: true, childList: true, characterData: true,
-      attributes: true, attributeFilter: ['aria-pressed', 'aria-hidden', 'aria-disabled', 'disabled']
-    });
+    const sourceDoc = video.ownerDocument;
+    player?.addEventListener('click', keepSourceChoice, {capture: true, signal});
+    if (player) sourceDoc.addEventListener('keydown', keepSourceChoice, {capture: true, signal});
     for (const type of ['addtrack', 'removetrack', 'change']) list?.addEventListener(type, wireTracks, options);
     for (const type of ['seeked', 'loadedmetadata', 'emptied']) video.addEventListener(type, schedule, options);
     signal?.addEventListener('abort', dispose, {once: true});
-    wireTracks();
   } else stopped = true;
   refresh();
   return {
